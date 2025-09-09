@@ -1700,6 +1700,28 @@ class Network:
             if not (skip_empty and self.static(c_name).empty)
         )
 
+    def get_bid_generators(n: Network, c: str) -> pd.Index:
+        """
+        Getter function.
+        Get the index of generators that use bid curves.
+        """
+        if "use_bid_curve" not in n.static(c):
+            idx = pd.Index([])
+        else:
+            idx = n.static(c)[lambda ds: ds["use_bid_curve"]].index
+        return idx.rename(f"{c}-bid")
+
+    def get_non_bid_generators(n: Network, c: str) -> pd.Index:
+        """
+        Getter function.
+        Get the index of generators that use cost functions.
+        """
+        if "use_bid_curve" not in n.static(c):
+            idx = pd.Index([])
+        else:
+            idx = n.static(c)[lambda ds: ~ds["use_bid_curve"]].index
+        return idx.rename(f"{c}-cost")
+
     def rename_component_names(
         self, component: str | Components, **kwargs: str
     ) -> None:
