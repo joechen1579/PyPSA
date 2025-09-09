@@ -369,6 +369,27 @@ def define_nominal_constraints_for_extendables(n: Network, c: str, attr: str) ->
         capacity, "<=", upper, name=f"{c}-ext-{attr}-upper", mask=mask
     )
 
+def define_bid_constraints(n: Network, sns: pd.Index)->None:
+    c = "Generator"
+    attr = "p_bid"
+    use_bid = n.get_bid_generators(c)
+    if use_bid.empty:
+        return
+
+    for i in range(10):
+        bid_quantity = get_as_dense(n, c, f"bid_power{i}", sns)
+        power_segment = n.model[f"{c}-{attr}"].sel({"snapshot": sns, c: bid_quantity.columns, "bid_segment":i})
+        n.model.add_constraints(
+            power_segment, ">=", 0, name=f"{c}-{attr}-lower{i}"
+        )
+        n.model.add_constraints(
+            power_segment, "<=", bid_quantity, name=f"{c}-{attr}-upper{i}"
+        )
+
+    sum_power_segment = n.model[f"{c}-{attr}"].sum("bid_segment")
+    n.model.add_constraints(
+        sum_power_segment, "=", n.model[f"{c}-p"], name=f"{c}-{attr}-sum"
+    )
 
 def define_ramp_limit_constraints(n: Network, sns: pd.Index, c: str, attr: str) -> None:
     """

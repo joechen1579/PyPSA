@@ -19,7 +19,13 @@ import pandas as pd
 from pyproj import CRS
 
 from pypsa.common import equals
-from pypsa.components.descriptors import get_active_assets
+from pypsa.components.descriptors import(
+    get_active_assets,
+)
+from pypsa.descriptors import(
+    get_bid_generators,
+    get_non_bid_generators,
+)
 from pypsa.constants import DEFAULT_EPSG, DEFAULT_TIMESTAMP
 from pypsa.definitions.components import ComponentType
 from pypsa.definitions.structures import Dict
@@ -83,6 +89,8 @@ class Components(ComponentsData, ABC):
 
     # from pypsa.components.descriptors
     get_active_assets = get_active_assets
+    get_bid_generators = get_bid_generators
+    get_non_bid_generators = get_non_bid_generators
 
     def __init__(
         self,

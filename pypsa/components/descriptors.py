@@ -59,3 +59,25 @@ def get_active_assets(
             raise ValueError("Investment period not in `n.investment_periods`")
         active[period] = c.static.eval("build_year <= @period < build_year + lifetime")
     return pd.DataFrame(active).any(axis=1) & c.static.active
+
+def get_bid_generators(n: Network, c: str) -> pd.Index:
+    """
+    Getter function.
+    Get the index of generators that use bid curves.
+    """
+    if "use_bid_curve" not in n.static(c):
+        idx = pd.Index([])
+    else:
+        idx = n.static(c)[lambda ds: ds["use_bid_curve"]].index
+    return idx.rename(f"{c}-bid")
+
+def get_non_bid_generators(n: Network, c: str) -> pd.Index:
+    """
+    Getter function.
+    Get the index of generators that use cost functions.
+    """
+    if "use_bid_curve" not in n.static(c):
+        idx = pd.Index([])
+    else:
+        idx = n.static(c)[lambda ds: ~ds["use_bid_curve"]].index
+    return idx.rename(f"{c}-cost")

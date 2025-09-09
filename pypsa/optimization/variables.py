@@ -6,6 +6,7 @@ Define optimisation variables from PyPSA networks with Linopy.
 from __future__ import annotations
 
 import logging
+import pandas as pd
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -38,6 +39,29 @@ def define_operational_variables(n: Network, sns: Sequence, c: str, attr: str) -
     coords = [sns, n.static(c).index.rename(c)]
     n.model.add_variables(coords=coords, name=f"{c}-{attr}", mask=active)
 
+# bid-vurve function 
+def define_bid_curve_variables(n: Network, sns: Sequence) -> None:
+    """
+    Initializes variables for power dispatch for a given component and a given
+    attribute.
+    Parameters
+    ----------
+    n : pypsa.Network
+    c : str
+        name of the network component
+    attr : str
+        name of the attribute, e.g. 'p'
+    """
+
+    c = "Generator"
+    use_bid = n.get_bid_generators(c)
+    if n.static(c).empty or use_bid.empty:
+        return
+
+    active = get_activity_mask(n, c, sns)    
+    bid_segment = pd.RangeIndex(10,name="bid_segment")
+    coords = [sns,use_bid.rename(c),bid_segment]
+    n.model.add_variables(coords=coords, name=f"{c}-p_bid", mask=active)
 
 def define_status_variables(n: Network, sns: Sequence, c: str) -> None:
     com_i = n.get_committable_i(c)

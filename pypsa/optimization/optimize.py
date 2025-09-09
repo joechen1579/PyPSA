@@ -41,6 +41,7 @@ from pypsa.optimization.constraints import (
     define_ramp_limit_constraints,
     define_storage_unit_constraints,
     define_store_constraints,
+    define_bid_constraints,
     define_total_supply_constraints,
 )
 from pypsa.optimization.expressions import StatisticExpressionsAccessor
@@ -59,6 +60,7 @@ from pypsa.optimization.variables import (
     define_nominal_variables,
     define_operational_variables,
     define_shut_down_variables,
+    define_bid_curve_variables,
     define_spillage_variables,
     define_start_up_variables,
     define_status_variables,
@@ -126,8 +128,10 @@ def define_objective(n: Network, sns: pd.Index) -> None:
     # marginal costs, marginal storage cost, and spill cost
     for cost_type in ["marginal_cost", "marginal_cost_storage", "spill_cost"]:
         for c, attr in lookup.query(cost_type).index:
+            use_cost = n.get_non_bid_generators(c)
             cost = (
-                get_as_dense(n, c, cost_type, sns)
+                # get_as_dense(n, c, cost_type, sns)
+                get_as_dense(n, c, cost_type, sns, use_cost)
                 .loc[:, lambda ds: (ds != 0).any()]
                 .mul(weighting, axis=0)
             )
@@ -149,6 +153,19 @@ def define_objective(n: Network, sns: pd.Index) -> None:
             operation = m[f"{c}-{attr}"].sel({"snapshot": sns, c: cost.columns})
             objective.append((operation * operation * cost).sum())
             is_quadratic = True
+
+    # bid curve calculated cost
+    c = "Generator"
+    attr = "p_bid"
+    use_bid = n.get_bid_generators(c)
+    for i in range(10):
+        bid_price = get_as_dense(n, c, f"bid_price{i}", sns, use_bid)
+        if bid_price.isnull().values.any():
+            raise ValueError(
+                f"Costs for bid curve {i} in component {c} are not defined."
+            )
+        operation = m[f"{c}-{attr}"].sel({"snapshot": sns, c: bid_price.columns, "bid_segment":i})
+        objective.append((operation * bid_price).sum())
 
     # stand-by cost
     comps = {"Generator", "Link"}
@@ -265,6 +282,7 @@ def create_model(
         define_start_up_variables(n, sns, c)
         define_shut_down_variables(n, sns, c)
 
+    define_bid_curve_variables(n, sns)
     define_spillage_variables(n, sns)
     define_operational_variables(n, sns, "Store", "p")
 
@@ -289,6 +307,7 @@ def create_model(
         define_ramp_limit_constraints(n, sns, c, attr)
         define_fixed_operation_constraints(n, sns, c, attr)
 
+    define_bid_constraints(n, sns)
     meshed_threshold = kwargs.get("meshed_threshold", 45)
     meshed_buses = get_strongly_meshed_buses(n, threshold=meshed_threshold)
     weakly_meshed_buses = n.buses.index.difference(meshed_buses)
