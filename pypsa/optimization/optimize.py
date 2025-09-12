@@ -158,7 +158,7 @@ def define_objective(n: Network, sns: pd.Index) -> None:
     c = "Generator"
     attr = "p_bid"
     use_bid = n.get_bid_generators(c)
-    for i in range(10):
+    for i in range(5):
         bid_price = get_as_dense(n, c, f"bid_price{i}", sns, use_bid)
         if bid_price.isnull().values.any():
             raise ValueError(
